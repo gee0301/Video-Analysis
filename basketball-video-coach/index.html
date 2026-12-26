@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101820">
-<title>Basketball Video Coach Ver.6.1</title>
+<title>Basketball Video Coach Ver.6.2</title>
 <style>
 :root{color-scheme:dark;--bg:#101820;--panel:#1c2933;--line:#344653;--text:#f4f7f9;--muted:#a9bac5;--accent:#ffc247;--blue:#58c5e8}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;touch-action:pan-x pan-y}
@@ -13,8 +13,8 @@ button,select,input{font:inherit}button{border:1px solid var(--line);background:
 header{height:42px;display:flex;align-items:center;justify-content:space-between;flex:none}
 .brand{font-weight:750;letter-spacing:.2px}.version{font-size:11px;color:var(--muted);margin-left:8px}
 #menuBtn{width:44px;font-size:21px;padding:0}
-#stage{position:relative;flex:1;min-height:0;background:#05090c;border:1px solid #26343d;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
-#video{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+#stage{position:relative;flex:0 0 auto;width:100%;height:min(56.25vw,calc(100dvh - 150px));min-height:0;margin:auto;background:#05090c;border:1px solid #26343d;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#video{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill}
 #draw{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #hint{position:absolute;left:10px;top:9px;background:#0009;padding:5px 8px;border-radius:6px;color:#d7e1e7;font-size:12px;pointer-events:none}
 #toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#17232ddd;padding:8px 13px;border-radius:8px;font-size:13px;display:none;pointer-events:none}
@@ -38,14 +38,14 @@ input[type=range]{accent-color:var(--accent)}
 </head>
 <body>
 <div id="app">
-<header><div><span class="brand">🏀 Basketball Video Coach</span><span class="version">Ver.6.1</span></div><button id="menuBtn" aria-label="メニュー">☰</button></header>
+<header><div><span class="brand">🏀 Basketball Video Coach</span><span class="version">Ver.6.2</span></div><button id="menuBtn" aria-label="メニュー">☰</button></header>
 <main id="stage">
 <video id="video" playsinline preload="metadata"></video>
 <canvas id="draw"></canvas>
 <div id="hint">動画を読み込んでください</div><div id="toast"></div>
 <div id="menu">
  <div class="menuhead"><span>コントロールメニュー</span><button id="closeMenu">閉じる ✕</button></div>
- <div class="section"><h3>動画</h3><div class="row"><button id="chooseVideo">動画を選択</button><button id="clearVideo">動画を閉じる</button></div><input id="fileVideo" class="hidden" type="file" accept="video/*"></div>
+ <div class="section"><h3>動画</h3><div class="row"><button id="chooseVideo">動画を選択</button><button id="saveOriginal">元動画を保存（全編）</button><button id="clearVideo">動画を閉じる</button></div><input id="fileVideo" class="hidden" type="file" accept="video/*"></div>
  <div class="section"><h3>描画ツール</h3><div class="row" id="tools">
  <button data-tool="pen" class="active">✎ フリー</button><button data-tool="arrow">➜ 矢印</button><button data-tool="dashed">⇢ 点線矢印</button><button data-tool="circle">○ 円</button><button data-tool="rect">□ 四角</button><button data-tool="line">／ 直線</button><button data-tool="text">T 文字</button><button data-tool="erase">消しゴム</button>
  </div><div class="row" style="margin-top:7px"><label class="small">色</label><button data-color="#ffd43b" class="active" style="background:#ffd43b;color:#111">黄</button><button data-color="#ff4d4d" style="background:#ff4d4d">赤</button><button data-color="#52d5f5" style="background:#52d5f5;color:#111">水</button><button data-color="#fff" style="background:#fff;color:#111">白</button><button data-color="#4ade80" style="background:#4ade80;color:#111">緑</button></div>
@@ -53,7 +53,7 @@ input[type=range]{accent-color:var(--accent)}
  <div class="row" style="margin-top:7px"><button id="undo">↶ 戻す</button><button id="redo">↷ やり直す</button><button id="clearDraw">全消去</button></div><p class="small">描画を始めると動画は一時停止します。描画は約3秒後に自動で消えます。</p></div>
  <div class="section"><h3>再生設定</h3><div class="row"><button id="back5">−5秒</button><button id="forward5">＋5秒</button><button id="prevFrame">−1コマ</button><button id="nextFrame">＋1コマ</button></div><div class="row" style="margin-top:7px"><label class="small">速度</label><select id="speed"><option>0.25</option><option>0.5</option><option>0.75</option><option selected>1</option><option>1.5</option><option>2</option></select><span class="small">倍速</span></div></div>
  <div class="section"><h3>プレーのタギング（前5秒・後3秒）</h3><div class="row" id="tags"><button data-tag="攻撃">攻撃</button><button data-tag="守備">守備</button><button data-tag="シュート">シュート</button><button data-tag="リバウンド">リバウンド</button><button data-tag="ターンオーバー">TO</button><button data-tag="好プレー">好プレー</button><button data-tag="要改善">要改善</button></div><div id="tagList" style="margin-top:8px"></div></div>
- <div class="section"><h3>クリップ保存</h3><div class="row"><select id="clipSeconds"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option><option value="custom">任意指定</option></select><input id="customSeconds" type="number" min="1" max="180" value="15" style="width:85px"><button id="saveClip">現在位置までを保存</button></div><p class="small">選択秒数ぶん遡った区間を、動画を再生しながら記録します。対応形式・音声の有無はSafariに依存します。</p></div>
+ <div class="section"><h3>クリップ保存</h3><div class="row"><select id="clipSeconds"><option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>60</option><option value="custom">任意指定</option></select><input id="customSeconds" type="number" min="1" max="180" value="15" style="width:85px"><button id="saveClip">現在位置までを保存</button></div><p class="small">現在位置を終了点として、選択秒数ぶんだけ保存します。40分など動画全編を残す場合は「元動画を保存（全編）」を使ってください。クリップは最後のフレームまで書き出します。</p></div>
  <div class="section"><h3>画像・動画の保存</h3><div class="row"><button id="savePng">描画付きPNG</button><button id="saveSheet">連続画像（最大12コマ）</button><button id="saveVideo">描画付き動画</button></div><div class="row" style="margin-top:7px"><button id="undoClear" disabled>—</button><span class="small">保存したファイルは共有メニューから写真・ファイルへ保存してください。</span></div></div>
 </div>
 </main>
@@ -68,7 +68,8 @@ const fps=30;
 function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',2600)}
 function status(s){$('status').textContent=s}
 function fmt(t){if(!isFinite(t))t=0;return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(Math.floor(t%60)).padStart(2,'0')}`}
-function resize(){const r=$('stage').getBoundingClientRect();const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';ctx.setTransform(d,0,0,d,0,0);render()}
+function fitStage(){if(!video.videoWidth||!video.videoHeight)return;const app=$('app'),header=app.querySelector('header'),controls=$('controls'),statusEl=$('status');const gap=7;const availableH=Math.max(120,app.clientHeight-header.offsetHeight-controls.offsetHeight-statusEl.offsetHeight-gap*3-12);const availableW=app.clientWidth-20;const ratio=video.videoWidth/video.videoHeight;const w=Math.max(160,Math.min(availableW,availableH*ratio));const h=w/ratio;$('stage').style.width=w+'px';$('stage').style.height=h+'px';$('stage').style.flex='0 0 auto'}
+function resize(){fitStage();const r=$('stage').getBoundingClientRect();const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';ctx.setTransform(d,0,0,d,0,0);render()}
 function dims(){return $('stage').getBoundingClientRect()}
 function pos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 function render(){const r=dims();ctx.clearRect(0,0,r.width,r.height);if(Date.now()>visibleUntil&&!drawing)return;for(const s of strokes)drawShape(s);if(current)drawShape(current)}
@@ -87,7 +88,7 @@ $('lineWidth').oninput=e=>{width=+e.target.value;$('widthVal').textContent=width
 $('chooseVideo').onclick=()=>$('fileVideo').click();
 $('fileVideo').onchange=e=>{const f=e.target.files[0];if(!f)return;if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(f);video.src=objectURL;video.load();tags=[];renderTags();$('hint').textContent=f.name;status('動画を読み込み中…');closeMenu()};
 $('clearVideo').onclick=()=>{video.pause();video.removeAttribute('src');video.load();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=null;strokes=[];tags=[];renderTags();$('hint').textContent='動画を読み込んでください';status('待機中');closeMenu()};
-video.onloadedmetadata=()=>{status(`読み込み完了：${video.videoWidth}×${video.videoHeight} / ${fmt(video.duration)}`);$('seek').max=1000};
+video.onloadedmetadata=()=>{fitStage();resize();status(`読み込み完了：${video.videoWidth}×${video.videoHeight} / ${fmt(video.duration)}`);$('seek').max=1000};
 video.onerror=()=>{status('動画を読み込めません。Safariで対応する動画形式か確認してください。');toast('動画の読み込みに失敗しました')};
 video.ontimeupdate=()=>{if(!video.duration)return;$('seek').value=video.currentTime/video.duration*1000;$('time').textContent=`${fmt(video.currentTime)} / ${fmt(video.duration)}`};
 $('play').onclick=()=>video.paused?video.play():video.pause();video.onplay=()=>$('play').textContent='Ⅱ';video.onpause=()=>$('play').textContent='▶';
@@ -149,13 +150,16 @@ async function recordSegment(start,end,withOverlay=true){
   await playPromise;
   await new Promise((resolve,reject)=>{
    const check=()=>{
-    if(video.currentTime>=end-0.025||video.ended){resolve();return}
+    if(video.currentTime>=end||video.ended){video.pause();resolve();return}
     if(video.paused){reject(Error('録画中に動画が停止しました。もう一度お試しください'));return}
     intervalId=setTimeout(check,40);
    };
    check();
   });
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  try{const sr=dims(),vr=video.getBoundingClientRect(),k=recCanvas.width/sr.width;recCtx.fillStyle='#05090c';recCtx.fillRect(0,0,recCanvas.width,recCanvas.height);recCtx.drawImage(video,(vr.left-sr.left)*k,(vr.top-sr.top)*k,vr.width*k,vr.height*k);if(withOverlay)recCtx.drawImage(canvas,0,0,recCanvas.width,recCanvas.height)}catch(e){}
   paint=false;cancelAnimationFrame(rafId);clearTimeout(intervalId);
+  try{rec.requestData()}catch(e){}
   if(rec.state!=='inactive')rec.stop();
   const blob=await done;
   if(!blob||blob.size<1500)throw Error('動画データが正しく記録されませんでした。もう一度お試しください');
@@ -173,6 +177,7 @@ async function recordSegment(start,end,withOverlay=true){
  }
 }
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+$('saveOriginal').onclick=()=>{if(!objectURL){toast('先に動画を読み込んでください');return}const a=document.createElement('a');a.href=objectURL;a.download='Basketball_original_video';a.click();toast('元動画全編の保存を開始しました')};
 $('saveClip').onclick=async()=>{try{let sec=$('clipSeconds').value==='custom'?+$('customSeconds').value:+$('clipSeconds').value;sec=Math.max(1,Math.min(180,sec||15));const end=video.currentTime,start=Math.max(0,end-sec);status('クリップを書き出し中…');const b=await recordSegment(start,end);download(b,`Basketball_clip_${Date.now()}.${b.type.includes('mp4')?'mp4':'webm'}`);status('クリップを書き出しました');toast('クリップを保存しました')}catch(e){status(e.message);toast(e.message)}};
 function compositeCanvas(){const out=document.createElement('canvas'),r=dims();out.width=canvas.width;out.height=canvas.height;const c=out.getContext('2d');c.fillStyle='#05090c';c.fillRect(0,0,out.width,out.height);const vr=video.getBoundingClientRect(),sr=$('stage').getBoundingClientRect();const scale=out.width/sr.width;c.drawImage(video,(vr.left-sr.left)*scale,(vr.top-sr.top)*scale,vr.width*scale,vr.height*scale);c.drawImage(canvas,0,0);return out}
 $('savePng').onclick=()=>{if(!video.videoWidth){toast('動画を読み込んでください');return}compositeCanvas().toBlob(b=>{if(b){download(b,`Basketball_frame_${Date.now()}.png`);toast('PNGを保存しました')}},'image/png')};
