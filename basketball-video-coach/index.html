@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101820">
-<title>Basketball Video Coach Ver.6</title>
+<title>Basketball Video Coach Ver.6.1</title>
 <style>
 :root{color-scheme:dark;--bg:#101820;--panel:#1c2933;--line:#344653;--text:#f4f7f9;--muted:#a9bac5;--accent:#ffc247;--blue:#58c5e8}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;touch-action:pan-x pan-y}
@@ -38,7 +38,7 @@ input[type=range]{accent-color:var(--accent)}
 </head>
 <body>
 <div id="app">
-<header><div><span class="brand">🏀 Basketball Video Coach</span><span class="version">Ver.6.0</span></div><button id="menuBtn" aria-label="メニュー">☰</button></header>
+<header><div><span class="brand">🏀 Basketball Video Coach</span><span class="version">Ver.6.1</span></div><button id="menuBtn" aria-label="メニュー">☰</button></header>
 <main id="stage">
 <video id="video" playsinline preload="metadata"></video>
 <canvas id="draw"></canvas>
@@ -101,7 +101,77 @@ $('redo').onclick=()=>{if(redoStack.length){strokes.push(redoStack.pop());showDr
 $('clearDraw').onclick=()=>{strokes=[];redoStack=[];render()};
 function renderTags(){const box=$('tagList');box.innerHTML='';tags.forEach((t,i)=>{const d=document.createElement('div');d.className='tagitem';const label=document.createElement('span');label.textContent=`${t.name}　${fmt(t.start)}–${fmt(t.end)}`;const b=document.createElement('button');b.textContent='再生';b.onclick=()=>{video.currentTime=t.start;video.play()};const del=document.createElement('button');del.textContent='削除';del.onclick=()=>{tags.splice(i,1);renderTags()};d.append(label,b,del);box.append(d)})}
 document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{if(!video.src){toast('先に動画を読み込んでください');return}const at=video.currentTime;const t={name:b.dataset.tag,start:Math.max(0,at-5),end:Math.min(video.duration,at+3)};tags.push(t);renderTags();video.currentTime=t.start;toast(`${t.name}を記録しました`);closeMenu()});
-async function recordSegment(start,end,withOverlay=true){if(!video.src||!video.duration)throw Error('動画を読み込んでください');if(!('MediaRecorder'in window)||!canvas.captureStream)throw Error('このSafariでは動画書き出しに対応していません');const wasPlaying=!video.paused, old=video.currentTime;video.pause();video.currentTime=start;await new Promise((res,rej)=>{const f=()=>{video.removeEventListener('seeked',f);res()};video.addEventListener('seeked',f,{once:true});setTimeout(()=>rej(Error('動画シークがタイムアウトしました')),4000)});const recCanvas=document.createElement('canvas');const stageRect=dims();const scale=Math.min(2,devicePixelRatio||1);recCanvas.width=Math.max(2,Math.round(stageRect.width*scale));recCanvas.height=Math.max(2,Math.round(stageRect.height*scale));const recCtx=recCanvas.getContext('2d');const stream=recCanvas.captureStream(30);const mime=['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime)throw Error('対応する動画形式がありません');const rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};const done=new Promise((resolve,reject)=>{rec.onerror=()=>reject(Error('録画に失敗しました'));rec.onstop=()=>resolve(new Blob(chunks,{type:mime}))});let paint=true;const paintFrame=()=>{if(!paint)return;const sr=dims(),vr=video.getBoundingClientRect();recCtx.fillStyle='#05090c';recCtx.fillRect(0,0,recCanvas.width,recCanvas.height);const k=recCanvas.width/sr.width;recCtx.drawImage(video,(vr.left-sr.left)*k,(vr.top-sr.top)*k,vr.width*k,vr.height*k);recCtx.drawImage(canvas,0,0,recCanvas.width,recCanvas.height);requestAnimationFrame(paintFrame)};paintFrame();rec.start();await video.play();await new Promise(resolve=>{const tick=()=>{if(video.currentTime>=end||video.ended){video.pause();paint=false;rec.stop();resolve()}else requestAnimationFrame(tick)};tick()});const blob=await done;stream.getTracks().forEach(t=>t.stop());video.currentTime=old;if(wasPlaying)video.play();return blob}
+async function recordSegment(start,end,withOverlay=true){
+ if(!video.src||!video.duration)throw Error('動画を読み込んでください');
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw Error('このSafariでは動画書き出しに対応していません');
+ if(!(end>start))throw Error('クリップの長さがありません。動画を少し再生してから保存してください');
+ const wasPlaying=!video.paused, oldTime=video.currentTime, oldRate=video.playbackRate;
+ let rec=null, stream=null, paint=true, rafId=0, intervalId=0;
+ let restore=true;
+ try{
+  video.pause();
+  const seekPromise=new Promise((resolve,reject)=>{
+   let settled=false;
+   const done=()=>{if(settled)return;settled=true;clearTimeout(timer);video.removeEventListener('seeked',done);resolve()};
+   const timer=setTimeout(()=>{if(settled)return;settled=true;video.removeEventListener('seeked',done);reject(Error('動画の頭出しに失敗しました'))},6000);
+   video.addEventListener('seeked',done,{once:true});
+   video.currentTime=start;
+   if(Math.abs(video.currentTime-start)<0.04&&!video.seeking)done();
+  });
+  // iOS Safariでは、ユーザー操作直後にplay()を呼び出さないと再生許可が失われる場合がある。
+  const playPromise=video.play();
+  await seekPromise;
+  const recCanvas=document.createElement('canvas');
+  const stageRect=dims(), scale=Math.min(2,window.devicePixelRatio||1);
+  recCanvas.width=Math.max(2,Math.round(stageRect.width*scale));
+  recCanvas.height=Math.max(2,Math.round(stageRect.height*scale));
+  const recCtx=recCanvas.getContext('2d');
+  stream=recCanvas.captureStream(30);
+  const candidates=['video/mp4;codecs="avc1.42E01E"','video/mp4','video/webm;codecs=vp8','video/webm'];
+  const mime=candidates.find(type=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(type));
+  rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+  const chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const done=new Promise((resolve,reject)=>{
+   rec.onerror=()=>reject(Error('録画中にエラーが発生しました'));
+   rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||mime||'video/mp4'}));
+  });
+  const paintFrame=()=>{
+   if(!paint)return;
+   const sr=dims(), vr=video.getBoundingClientRect(), k=recCanvas.width/sr.width;
+   recCtx.fillStyle='#05090c';recCtx.fillRect(0,0,recCanvas.width,recCanvas.height);
+   try{recCtx.drawImage(video,(vr.left-sr.left)*k,(vr.top-sr.top)*k,vr.width*k,vr.height*k)}catch(e){}
+   if(withOverlay)try{recCtx.drawImage(canvas,0,0,recCanvas.width,recCanvas.height)}catch(e){}
+   rafId=requestAnimationFrame(paintFrame);
+  };
+  paintFrame();
+  rec.start(250);
+  await playPromise;
+  await new Promise((resolve,reject)=>{
+   const check=()=>{
+    if(video.currentTime>=end-0.025||video.ended){resolve();return}
+    if(video.paused){reject(Error('録画中に動画が停止しました。もう一度お試しください'));return}
+    intervalId=setTimeout(check,40);
+   };
+   check();
+  });
+  paint=false;cancelAnimationFrame(rafId);clearTimeout(intervalId);
+  if(rec.state!=='inactive')rec.stop();
+  const blob=await done;
+  if(!blob||blob.size<1500)throw Error('動画データが正しく記録されませんでした。もう一度お試しください');
+  return blob;
+ }catch(err){
+  paint=false;cancelAnimationFrame(rafId);clearTimeout(intervalId);
+  if(rec&&rec.state!=='inactive')try{rec.stop()}catch(e){}
+  throw err;
+ }finally{
+  if(stream)stream.getTracks().forEach(track=>track.stop());
+  video.pause();
+  try{video.currentTime=oldTime}catch(e){}
+  video.playbackRate=oldRate;
+  if(wasPlaying)video.play().catch(()=>{});
+ }
+}
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 $('saveClip').onclick=async()=>{try{let sec=$('clipSeconds').value==='custom'?+$('customSeconds').value:+$('clipSeconds').value;sec=Math.max(1,Math.min(180,sec||15));const end=video.currentTime,start=Math.max(0,end-sec);status('クリップを書き出し中…');const b=await recordSegment(start,end);download(b,`Basketball_clip_${Date.now()}.${b.type.includes('mp4')?'mp4':'webm'}`);status('クリップを書き出しました');toast('クリップを保存しました')}catch(e){status(e.message);toast(e.message)}};
 function compositeCanvas(){const out=document.createElement('canvas'),r=dims();out.width=canvas.width;out.height=canvas.height;const c=out.getContext('2d');c.fillStyle='#05090c';c.fillRect(0,0,out.width,out.height);const vr=video.getBoundingClientRect(),sr=$('stage').getBoundingClientRect();const scale=out.width/sr.width;c.drawImage(video,(vr.left-sr.left)*scale,(vr.top-sr.top)*scale,vr.width*scale,vr.height*scale);c.drawImage(canvas,0,0);return out}
