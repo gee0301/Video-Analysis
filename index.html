@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>DRAW BASKET 映像分析 Ver.8</title>
+<title>DRAW BASKET 映像分析 Ver.9</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;padding:0;overflow-x:hidden;background:#0f172a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
 body{max-width:760px;margin:0 auto;padding:10px 10px 40px}
@@ -41,7 +41,7 @@ body{padding-bottom:96px}
 </style>
 </head>
 <body>
-<h1>🏀 DRAW BASKET 映像分析 <span id="version">Ver.8</span></h1>
+<h1>🏀 DRAW BASKET 映像分析 <span id="version">Ver.9</span></h1>
 <p class="sub">分析専用です。動画を止めて書き込み、場面を保存して見返せます。スコア記録は別アプリで行ってください。動画と記録はこの端末の中だけに保存され、外部へ送られません。</p>
 
 <section class="card" aria-label="使い方"><div class="steps">
@@ -94,24 +94,11 @@ body{padding-bottom:96px}
 </div>
 </section>
 
-<section class="card" aria-label="試合情報">
-<div class="grid">
-<div><label for="matchDate">試合日</label><input id="matchDate" type="date"></div>
-<div><label for="homeTeam">自チーム名</label><input id="homeTeam" placeholder="例：HOME"></div>
-<div><label for="awayTeam">相手チーム名</label><input id="awayTeam" placeholder="例：AWAY"></div>
-</div>
-</section>
-
 <section class="card" aria-label="場面を保存">
 <h2>この場面を保存</h2>
-<div class="grid">
-<div><label for="quarter">クォーター</label><select id="quarter"><option>1Q</option><option>2Q</option><option>3Q</option><option>4Q</option><option>OT</option></select></div>
-<div><label for="team">チーム</label><select id="team"><option value="home">自チーム</option><option value="away">相手</option></select></div>
-<div><label for="number">背番号（任意）</label><input id="number" inputmode="numeric" placeholder="例：4"></div>
 <div><label for="tag">タグ</label><select id="tag"></select></div>
-</div>
 <h2>ワンタップでタグ保存</h2>
-<p class="small">タグを押すと、その時刻と書き込みをそのまま場面として保存します。メモや背番号は後から足せます。</p>
+<p class="small">タグを押すと、その時刻と書き込みをそのまま場面として保存します。メモは後から足せます。</p>
 <div class="chips" id="quickTags"></div>
 <label for="memo">メモ</label>
 <textarea id="memo" rows="3" placeholder="例：スクリーンの角度が浅い。次はもっと体を入れる"></textarea>
@@ -135,13 +122,9 @@ body{padding-bottom:96px}
 
 <section class="card" aria-label="場面一覧">
 <h2>保存した場面</h2>
-<div class="grid">
 <div><label for="filterTag">タグで絞る</label><select id="filterTag"><option value="">すべて</option></select></div>
-<div><label for="filterQuarter">クォーターで絞る</label><select id="filterQuarter"><option value="">すべて</option><option>1Q</option><option>2Q</option><option>3Q</option><option>4Q</option><option>OT</option></select></div>
-<div><label for="filterNumber">背番号で絞る</label><input id="filterNumber" inputmode="numeric" placeholder="例：4"></div>
-</div>
 <div class="grid" style="margin-top:8px">
-<div><label for="conditionName">絞り込み条件の名前</label><input id="conditionName" placeholder="例：後半に許したOR"></div>
+<div><label for="conditionName">絞り込み条件の名前</label><input id="conditionName" placeholder="例：課題だけ見る"></div>
 <div><label>&nbsp;</label><button id="saveCondition" class="secondary" type="button" style="width:100%">条件を保存</button></div>
 </div>
 <div class="row" id="conditions" style="margin-top:8px"></div>
@@ -198,7 +181,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 function fmt(sec){sec=Math.max(0,Math.floor(sec||0));return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function persist(){
- state.match={date:$("matchDate").value,home:$("homeTeam").value,away:$("awayTeam").value};
+ // 旧データ互換のため state.match は内部保持のみ（画面には出さない）
  try{localStorage.setItem(STORE_KEY,JSON.stringify(state))}catch(e){alert("保存容量が不足しています。JSONで書き出してから、不要な場面を削除してください。")}
 }
 function load(){
@@ -206,7 +189,6 @@ function load(){
   const raw=localStorage.getItem(STORE_KEY);
   if(raw){const data=JSON.parse(raw);if(data&&Array.isArray(data.scenes)){state={match:data.match||state.match,tags:Array.isArray(data.tags)&&data.tags.length?data.tags:[...DEFAULT_TAGS],scenes:data.scenes,conditions:Array.isArray(data.conditions)?data.conditions:[]}}}
  }catch(e){}
- $("matchDate").value=state.match.date||"";$("homeTeam").value=state.match.home||"";$("awayTeam").value=state.match.away||"";
 }
 function renderTools(){
  $("tools").innerHTML=TOOLS.map(([id,label])=>`<button type="button" data-tool="${id}" aria-pressed="${tool===id}">${label}</button>`).join("");
@@ -318,10 +300,12 @@ function finishStroke(e){
 canvas.addEventListener("pointerup",finishStroke);canvas.addEventListener("pointercancel",finishStroke);
 
 function currentSceneData(){
+ const old=state.scenes.find(s=>s.id===editingId)||{};
  return {
-  id:editingId||uid(),time:video.currentTime||0,quarter:$("quarter").value,team:$("team").value,
-  number:$("number").value.trim(),tag:$("tag").value,memo:$("memo").value.trim(),
-  strokes:JSON.parse(JSON.stringify(strokes)),createdAt:new Date().toISOString()
+  ...old,
+  id:editingId||uid(),time:video.currentTime||0,
+  tag:$("tag").value,memo:$("memo").value.trim(),
+  strokes:JSON.parse(JSON.stringify(strokes)),createdAt:old.createdAt||new Date().toISOString()
  };
 }
 function saveScene(){
@@ -334,7 +318,6 @@ function saveScene(){
 }
 function loadScene(scene,seekBack=true){
  editingId=scene.id;strokes=JSON.parse(JSON.stringify(scene.strokes||[]));redoStack=[];
- $("quarter").value=scene.quarter||"1Q";$("team").value=scene.team||"home";$("number").value=scene.number||"";
  if(state.tags.includes(scene.tag))$("tag").value=scene.tag;$("memo").value=scene.memo||"";
  if(video.src){video.currentTime=Math.max(0,(scene.time||0)-(seekBack?5:0));video.pause()}
  setMode("draw");redraw();
@@ -343,16 +326,14 @@ function loadScene(scene,seekBack=true){
 }
 function filteredScenes(){
  return state.scenes.filter(s=>
-  (!$("filterTag").value||s.tag===$("filterTag").value)&&
-  (!$("filterQuarter").value||s.quarter===$("filterQuarter").value)&&
-  (!$("filterNumber").value.trim()||String(s.number)=== $("filterNumber").value.trim())
+  (!$("filterTag").value||s.tag===$("filterTag").value)
  ).sort((a,b)=>(a.time||0)-(b.time||0));
 }
 function renderScenes(){
  const list=filteredScenes();
  $("sceneList").innerHTML=list.length?list.map(s=>`
  <article class="scene">
-  <b>${fmt(s.time)}　${esc(s.quarter)}　${s.team==="away"?"相手":"自チーム"}${s.number?" #"+esc(s.number):""}　${esc(s.tag)}</b>
+  <b>${fmt(s.time)}　${esc(s.tag)}</b>
   <div class="meta">書き込み ${(s.strokes||[]).length}件${s.memo?"<br>"+esc(s.memo):""}</div>
   <div class="row" style="margin-top:8px">
    <button type="button" data-open="${s.id}">この場面を開く</button>
@@ -384,7 +365,7 @@ function renderConditions(){
  $("conditions").innerHTML=state.conditions.map((c,i)=>`<button type="button" class="secondary" data-condition="${i}">${esc(c.name)}</button>`).join("");
  document.querySelectorAll("[data-condition]").forEach(b=>b.onclick=()=>{
   const c=state.conditions[Number(b.dataset.condition)];
-  $("filterTag").value=c.tag||"";$("filterQuarter").value=c.quarter||"";$("filterNumber").value=c.number||"";renderScenes();
+  $("filterTag").value=c.tag||"";renderScenes();
  });
 }
 function renderQuickTags(){
@@ -393,17 +374,16 @@ function renderQuickTags(){
 }
 function renderAll(){renderTags();renderQuickTags();renderScenes();renderAnalysis();renderConditions();redraw()}
 function fileBase(){
- const d=$("matchDate").value||new Date().toISOString().slice(0,10);
- const name=($("homeTeam").value||"HOME")+"_vs_"+($("awayTeam").value||"AWAY");
- return (d+"_"+name).replace(/[\\/:*?"<>|]/g,"_");
+ const d=new Date().toISOString().slice(0,10);
+ return d+"_video-analysis";
 }
 function download(blob,name){
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 function csvText(){
- const head=["試合日","自チーム","相手","時刻","秒","クォーター","チーム","背番号","タグ","メモ","書き込み件数"];
- const rows=state.scenes.map(s=>[$("matchDate").value,$("homeTeam").value,$("awayTeam").value,fmt(s.time),Math.round((s.time||0)*10)/10,s.quarter,s.team==="away"?"相手":"自チーム",s.number||"",s.tag,s.memo||"",(s.strokes||[]).length]);
+ const head=["時刻","秒","タグ","メモ","書き込み件数"];
+ const rows=state.scenes.map(s=>[fmt(s.time),Math.round((s.time||0)*10)/10,s.tag,s.memo||"",(s.strokes||[]).length]);
  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
  return "\ufeff"+[head,...rows].map(r=>r.map(q).join(",")).join("\r\n");
 }
@@ -438,13 +418,12 @@ $("addTag").onclick=()=>{
  if(!state.tags.includes(t))state.tags.push(t);
  $("customTag").value="";persist();renderTags();$("tag").value=t;
 };
-["filterTag","filterQuarter","filterNumber"].forEach(id=>$(id).addEventListener("input",renderScenes));
+["filterTag"].forEach(id=>$(id).addEventListener("input",renderScenes));
 $("saveCondition").onclick=()=>{
  const name=$("conditionName").value.trim();if(!name){alert("条件の名前を入れてください");return}
- state.conditions.push({name,tag:$("filterTag").value,quarter:$("filterQuarter").value,number:$("filterNumber").value.trim()});
+ state.conditions.push({name,tag:$("filterTag").value});
  $("conditionName").value="";persist();renderConditions();
 };
-["matchDate","homeTeam","awayTeam"].forEach(id=>$(id).addEventListener("change",persist));
 $("exportCsv").onclick=()=>download(new Blob([csvText()],{type:"text/csv;charset=utf-8"}),fileBase()+"_scenes.csv");
 $("exportJson").onclick=()=>download(new Blob([jsonText()],{type:"application/json"}),fileBase()+"_analysis.json");
 $("exportPng").onclick=()=>{
@@ -460,8 +439,7 @@ $("importJson").addEventListener("change",async e=>{
   const data=JSON.parse(await file.text());
   if(!data||!Array.isArray(data.scenes))throw new Error("形式が違います");
   state={match:data.match||{date:"",home:"",away:""},tags:Array.isArray(data.tags)&&data.tags.length?data.tags:[...DEFAULT_TAGS],scenes:data.scenes,conditions:Array.isArray(data.conditions)?data.conditions:[]};
-  $("matchDate").value=state.match.date||"";$("homeTeam").value=state.match.home||"";$("awayTeam").value=state.match.away||"";
-  editingId=null;strokes=[];persist();renderAll();alert("読み込みました");
+   editingId=null;strokes=[];persist();renderAll();alert("読み込みました");
  }catch(err){alert("JSONを読み込めませんでした："+err.message)}
 });
 
