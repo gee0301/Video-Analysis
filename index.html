@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>DRAW BASKET 映像分析 Ver.7</title>
+<title>DRAW BASKET 映像分析 Ver.8</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;padding:0;overflow-x:hidden;background:#0f172a;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
 body{max-width:760px;margin:0 auto;padding:10px 10px 40px}
@@ -41,22 +41,14 @@ body{padding-bottom:96px}
 </style>
 </head>
 <body>
-<h1>🏀 DRAW BASKET 映像分析 <span id="version">Ver.7</span></h1>
-<p class="sub">動画を止めて書き込み、場面を保存して見返せます。書き込み付き動画の書き出しにも対応。動画と記録はこの端末の中だけに保存され、外部へ送られません。</p>
+<h1>🏀 DRAW BASKET 映像分析 <span id="version">Ver.8</span></h1>
+<p class="sub">分析専用です。動画を止めて書き込み、場面を保存して見返せます。スコア記録は別アプリで行ってください。動画と記録はこの端末の中だけに保存され、外部へ送られません。</p>
 
 <section class="card" aria-label="使い方"><div class="steps">
 <div><b>1. 動画を選ぶ</b><br>下の「試合動画ファイル」から試合動画を選びます。</div>
 <div><b>2. 止めて書く</b><br>気になる場面で「✎ 書く」を押し、動画の上に描きます。描く間、動画は自動で止まります。</div>
 <div><b>3. 場面を保存</b><br>画面下の緑の「★ 場面を保存」、またはタグを1タップで保存できます。</div>
 </div></section>
-<section class="card" aria-label="試合情報">
-<div class="grid">
-<div><label for="matchDate">試合日</label><input id="matchDate" type="date"></div>
-<div><label for="homeTeam">自チーム名</label><input id="homeTeam" placeholder="例：HOME"></div>
-<div><label for="awayTeam">相手チーム名</label><input id="awayTeam" placeholder="例：AWAY"></div>
-</div>
-</section>
-
 <section class="card" aria-label="動画と書き込み">
 <label for="videoFile">試合動画ファイルを選ぶ</label>
 <input id="videoFile" type="file" accept="video/*">
@@ -102,6 +94,14 @@ body{padding-bottom:96px}
 </div>
 </section>
 
+<section class="card" aria-label="試合情報">
+<div class="grid">
+<div><label for="matchDate">試合日</label><input id="matchDate" type="date"></div>
+<div><label for="homeTeam">自チーム名</label><input id="homeTeam" placeholder="例：HOME"></div>
+<div><label for="awayTeam">相手チーム名</label><input id="awayTeam" placeholder="例：AWAY"></div>
+</div>
+</section>
+
 <section class="card" aria-label="場面を保存">
 <h2>この場面を保存</h2>
 <div class="grid">
@@ -126,11 +126,11 @@ body{padding-bottom:96px}
 </div>
 </section>
 
-<section class="card" aria-label="集計">
-<h2>試合直後30秒で見る集計</h2>
-<div class="kpi" id="kpi"></div>
-<div class="tablewrap"><table><thead><tr><th>クォーター</th><th>自チーム得点</th><th>相手得点</th><th>場面数</th></tr></thead><tbody id="quarterBody"></tbody></table></div>
-<p class="small">得点は、タグ「2P成功」「3P成功」「FT成功」から計算します。記録していないプレーは集計に入りません。</p>
+<section class="card" aria-label="分析の見取り図">
+<h2>分析の見取り図</h2>
+<div class="kpi" id="analysisKpi"></div>
+<div id="tagCounts" class="chips" style="margin-top:8px"></div>
+<p class="small">タグを押すと、そのタグの場面だけに絞り込めます。</p>
 </section>
 
 <section class="card" aria-label="場面一覧">
@@ -182,7 +182,7 @@ body{padding-bottom:96px}
 <script>
 "use strict";
 const STORE_KEY="baske-video-analysis-v1";
-const DEFAULT_TAGS=["2P成功","2P失敗","3P成功","3P失敗","FT成功","FT失敗","OR","DR","AST","STL","BLK","TO","ファウル","速攻","セットプレー","プレス","ゾーン","その他"];
+const DEFAULT_TAGS=["速攻","セットプレー","ピック＆ロール","プレス","ゾーン","リバウンド","ターンオーバー","ファウル","好プレー","課題","その他"];
 const TOOLS=[
  ["pen","ペン"],["cut","カット"],["pass","パス"],["dribble","ドリブル"],["screen","スクリーン"],
  ["circle","円"],["rect","四角"],["spotlight","スポット"],["text","文字"],["eraser","消しゴム"]
@@ -219,7 +219,8 @@ function renderTags(){
  $("tag").innerHTML=state.tags.map(t=>`<option>${esc(t)}</option>`).join("");
  if(state.tags.includes(current))$("tag").value=current;
  const f=$("filterTag").value;
- $("filterTag").innerHTML='<option value="">すべて</option>'+state.tags.map(t=>`<option>${esc(t)}</option>`).join("");
+ const allTags=[...new Set([...state.tags,...state.scenes.map(s=>s.tag).filter(Boolean)])];
+ $("filterTag").innerHTML='<option value="">すべて</option>'+allTags.map(t=>`<option>${esc(t)}</option>`).join("");
  $("filterTag").value=f;
 }
 function setMode(next){
@@ -366,24 +367,18 @@ function renderScenes(){
   persist();renderAll();
  });
 }
-function pointsFor(s){return s.tag==="2P成功"?2:s.tag==="3P成功"?3:s.tag==="FT成功"?1:0}
-function renderSummary(){
- const home=state.scenes.filter(s=>s.team!=="away"),away=state.scenes.filter(s=>s.team==="away");
- const made=home.filter(s=>["2P成功","3P成功"].includes(s.tag)).length;
- const att=home.filter(s=>["2P成功","2P失敗","3P成功","3P失敗"].includes(s.tag)).length;
- const ast=home.filter(s=>s.tag==="AST").length,to=home.filter(s=>s.tag==="TO").length;
- const reb=home.filter(s=>["OR","DR"].includes(s.tag)).length;
- $("kpi").innerHTML=`
- <div>自チーム得点<b>${home.reduce((n,s)=>n+pointsFor(s),0)}</b></div>
- <div>相手得点<b>${away.reduce((n,s)=>n+pointsFor(s),0)}</b></div>
- <div>自チームFG<b>${made}/${att}${att?"（"+Math.round(made/att*100)+"%）":""}</b></div>
- <div>AST / TO<b>${ast} / ${to}</b></div>
- <div>リバウンド<b>${reb}</b></div>
- <div>保存場面<b>${state.scenes.length}</b></div>`;
- $("quarterBody").innerHTML=["1Q","2Q","3Q","4Q","OT"].map(q=>{
-  const qs=state.scenes.filter(s=>s.quarter===q);
-  return `<tr><td>${q}</td><td>${qs.filter(s=>s.team!=="away").reduce((n,s)=>n+pointsFor(s),0)}</td><td>${qs.filter(s=>s.team==="away").reduce((n,s)=>n+pointsFor(s),0)}</td><td>${qs.length}</td></tr>`;
- }).join("");
+function renderAnalysis(){
+ const withDraw=state.scenes.filter(s=>(s.strokes||[]).length).length;
+ const withMemo=state.scenes.filter(s=>s.memo).length;
+ $("analysisKpi").innerHTML=`
+ <div>保存場面<b>${state.scenes.length}</b></div>
+ <div>書き込みあり<b>${withDraw}</b></div>
+ <div>メモあり<b>${withMemo}</b></div>
+ <div>タグ種類<b>${new Set(state.scenes.map(s=>s.tag)).size}</b></div>`;
+ const counts={};state.scenes.forEach(s=>counts[s.tag]=(counts[s.tag]||0)+1);
+ const entries=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+ $("tagCounts").innerHTML=entries.length?entries.map(([t,n])=>`<button type="button" class="secondary" data-tagcount="${esc(t)}">${esc(t)} ${n}件</button>`).join(""):'<span class="small">場面を保存すると、タグ別の件数がここに出ます。</span>';
+ document.querySelectorAll("[data-tagcount]").forEach(b=>b.onclick=()=>{if(!$("filterTag").querySelector(`option[value="${CSS.escape(b.dataset.tagcount)}"]`)){const o=document.createElement("option");o.textContent=b.dataset.tagcount;$("filterTag").appendChild(o)}$("filterTag").value=b.dataset.tagcount;renderScenes();$("sceneList").scrollIntoView({behavior:"smooth"})});
 }
 function renderConditions(){
  $("conditions").innerHTML=state.conditions.map((c,i)=>`<button type="button" class="secondary" data-condition="${i}">${esc(c.name)}</button>`).join("");
@@ -396,7 +391,7 @@ function renderQuickTags(){
  $("quickTags").innerHTML=state.tags.map(t=>`<button type="button" class="secondary" data-quick="${esc(t)}">${esc(t)}</button>`).join("");
  document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>{$("tag").value=b.dataset.quick;editingId=null;saveScene();editingId=null;strokes=[];redoStack=[];redraw();$("saveState").textContent="未保存の場面（次の場面）"});
 }
-function renderAll(){renderTags();renderQuickTags();renderScenes();renderSummary();renderConditions();redraw()}
+function renderAll(){renderTags();renderQuickTags();renderScenes();renderAnalysis();renderConditions();redraw()}
 function fileBase(){
  const d=$("matchDate").value||new Date().toISOString().slice(0,10);
  const name=($("homeTeam").value||"HOME")+"_vs_"+($("awayTeam").value||"AWAY");
